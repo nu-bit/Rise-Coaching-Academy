@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudySync LMS — Remote Mentor & Student Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        obsidian: '#0b0e11',
+                        charcoal: '#12161c',
+                        panel: '#181d24',
+                        panelHover: '#1f2630',
+                        line: '#262d37',
+                        accentPink: '#f48fb1',
+                        accentBlue: '#7cc4fa',
+                        accentGreen: '#86efac',
+                        accentTeal: '#5eead4'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            background-color: #0b0e11;
+            color: #e6edf3;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0e11; }
+        ::-webkit-scrollbar-thumb { background: #262d37; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #374151; }
+        .fade-in { animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian text-slate-100">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 bg-charcoal border-b border-line sticky top-0 z-30 flex items-center justify-between px-3 sm:px-4 gap-2">
+        <!-- Left: Sidebar Toggle & Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="toggleSidebar()" title="Toggle Navigation" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-panel transition-colors">
+                <i class="ph-bold ph-list text-lg"></i>
+            </button>
+            <button onclick="navigateTo('content')" class="flex items-center gap-2.5 text-left group">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-400 flex items-center justify-center shrink-0">
+                    <i class="ph-bold ph-atom text-lg"></i>
+                </div>
+                <span class="font-semibold text-sm sm:text-base tracking-tight text-white truncate">StudySync <span class="text-slate-400 font-normal hidden md:inline">LMS</span></span>
+            </button>
+        </div>
+
+        <!-- Center: Batch / Study Mode Dropdown -->
+        <div class="hidden sm:flex items-center bg-panel border border-line rounded-lg px-2.5 py-1.5 gap-2">
+            <i class="ph ph-calendar-check text-emerald-400 text-sm"></i>
+            <select id="header-mode-select" onchange="handleHeaderModeChange(this.value)" class="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer">
+                <option value="winter" class="bg-charcoal text-slate-100">Winter Vacations (Full-Time Home)</option>
+                <option value="school" class="bg-charcoal text-slate-100">Regular School Days (2:00 PM – 10:00 PM)</option>
+            </select>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Active</span>
+        </div>
+
+        <!-- Right: Sync Status, Role Badge & Profile -->
+        <div class="flex items-center gap-2">
+            <button onclick="openMentorWithPin()" id="sync-status-btn" title="Click to view Supabase sync status & settings" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-panel hover:bg-panelHover border border-line text-xs transition-colors">
+                <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="sync-label" class="font-medium text-slate-300">Local Mode</span>
+            </button>
+
+            <button onclick="toggleRoleMode()" id="role-toggle-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-panel hover:bg-panelHover border border-line text-xs font-medium text-slate-200 transition-colors">
+                <i id="role-icon" class="ph-bold ph-student text-accentTeal"></i>
+                <span id="role-label" class="hidden md:inline">Student</span>
+            </button>
+
+            <div class="hidden lg:flex items-center gap-2 pl-2 border-l border-line">
+                <div class="text-right leading-tight">
+                    <div class="text-xs font-semibold text-white">Punjab ↔ Peshawar</div>
+                    <div class="text-[10px] text-slate-400">Remote Study Hub</div>
+                </div>
+                <div class="w-8 h-8 rounded-full bg-panel border border-line flex items-center justify-center text-xs font-bold text-accentTeal">
+                    SS
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" onclick="closeMobileSidebar()" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden"></div>
+
+    <!-- Main Layout Wrapper -->
+    <div class="flex flex-1 min-h-0 relative">
+
+        <!-- Left Navigation Sidebar -->
+        <aside id="left-sidebar" class="w-60 shrink-0 bg-charcoal border-r border-line flex flex-col justify-between fixed lg:static inset-y-14 left-0 z-40 transform -translate-x-full lg:translate-x-0 transition-all duration-200">
+            <div class="p-2.5 space-y-1 overflow-y-auto flex-1">
+                <button onclick="navigateTo('notice')" id="nav-notice" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors">
+                    <i class="ph ph-clipboard-text text-base shrink-0"></i>
+                    <span class="nav-text truncate">Notice Board & Timetable</span>
+                </button>
+
+                <button onclick="navigateTo('guidance')" id="nav-guidance" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors">
+                    <i class="ph ph-compass text-base shrink-0"></i>
+                    <span class="nav-text truncate">Guidance Section</span>
+                </button>
+
+                <button onclick="navigateTo('content')" id="nav-content" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 transition-colors">
+                    <span class="flex items-center gap-3 min-w-0">
+                        <i class="ph-fill ph-book-open text-base shrink-0 text-emerald-400"></i>
+                        <span class="nav-text truncate">My Course Content</span>
+                    </span>
+                    <span id="sidebar-lec-badge" class="nav-text text-[10px] px-1.5 py-0.5 rounded bg-panel text-slate-300 border border-line">0/46</span>
+                </button>
+
+                <button onclick="navigateTo('practice')" id="nav-practice" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors">
+                    <i class="ph ph-pencil-simple-line text-base shrink-0"></i>
+                    <span class="nav-text truncate">Practice Corner</span>
+                </button>
+
+                <button onclick="navigateTo('mistakes')" id="nav-mistakes" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors">
+                    <span class="flex items-center gap-3 min-w-0">
+                        <i class="ph ph-bookmark-simple text-base shrink-0"></i>
+                        <span class="nav-text truncate">Saved / Mistake Bank</span>
+                    </span>
+                    <span id="sidebar-mistake-badge" class="nav-text hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">0</span>
+                </button>
+
+                <button onclick="navigateTo('todo')" id="nav-todo" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors">
+                    <span class="flex items-center gap-3 min-w-0">
+                        <i class="ph ph-check-square text-base shrink-0"></i>
+                        <span class="nav-text truncate">Daily English & Urdu To-Do</span>
+                    </span>
+                    <span id="sidebar-todo-badge" class="nav-text text-[10px] px-1.5 py-0.5 rounded bg-panel text-accentTeal border border-line">0%</span>
+                </button>
+
+                <div class="pt-2 mt-2 border-t border-line">
+                    <button onclick="openMentorWithPin()" id="nav-mentor" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <i class="ph ph-shield-check text-base shrink-0 text-amber-400"></i>
+                            <span class="nav-text truncate">Mentor Dashboard</span>
+                        </span>
+                        <i id="mentor-lock-icon" class="nav-text ph-fill ph-lock-key text-xs text-slate-500"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sidebar Bottom Collapse Button -->
+            <div class="p-2.5 border-t border-line flex items-center justify-between">
+                <div class="nav-text px-2 leading-tight">
+                    <div class="text-[11px] text-slate-400">46 Lectures • 360 Qs</div>
+                    <div class="text-[10px] text-emerald-400 font-medium">Dev: Nusrat Ullah</div>
+                </div>
+                <button onclick="toggleSidebarCollapse()" title="Collapse Sidebar" class="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-panel transition-colors">
+                    <i id="collapse-chevron" class="ph-bold ph-caret-left text-sm"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Content -->
+        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+
+            <!-- VIEW 1: MY COURSE CONTENT (Default Active View with Colored Top Border Accordions) -->
+            <section id="view-content" class="view-section fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-semibold text-white">My Course Content</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">Expand any subject to watch lectures, log study minutes, and track completion.</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <button onclick="setAllAccordions(true)" class="px-3 py-1.5 rounded-lg bg-panel hover:bg-panelHover border border-line text-slate-300 transition-colors">Expand All</button>
+                        <button onclick="setAllAccordions(false)" class="px-3 py-1.5 rounded-lg bg-panel hover:bg-panelHover border border-line text-slate-300 transition-colors">Collapse All</button>
+                    </div>
+                </div>
+
+                <!-- Diagnostic Banner when in Local Mode -->
+                <div id="diagnostic-banner" class="bg-panel border border-amber-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div class="flex items-start gap-2.5">
+                        <i class="ph-fill ph-info text-amber-400 text-base shrink-0 mt-0.5"></i>
+                        <div>
+                            <span class="font-semibold text-amber-300">Storage Status: </span>
+                            <span id="diagnostic-reason" class="text-slate-300">Initializing Supabase sync...</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                        <button onclick="testAndSaveSupabase(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 font-medium transition-colors">
+                            Test Connection / Sync Now
+                        </button>
+                        <button onclick="openMentorWithPin()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 font-medium transition-colors">
+                            Mentor & Sync Setup
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Subject Accordions Container -->
+                <div id="subject-accordions" class="space-y-4">
+                    <!-- Rendered via JS -->
+                </div>
+            </section>
+
+            <!-- VIEW 2: NOTICE BOARD & DUAL TIMETABLE -->
+            <section id="view-notice" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-semibold text-white">Notice Board & Timetable</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">Switch between Winter Vacations and Regular School Days schedules.</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-panel border border-line rounded-lg p-1 self-start sm:self-center">
+                        <button id="btn-tt-winter" onclick="setTimetableMode('winter')" class="px-3 py-1.5 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-colors">Winter Vacations</button>
+                        <button id="btn-tt-school" onclick="setTimetableMode('school')" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition-colors">School Days (2–10 PM)</button>
+                    </div>
+                </div>
+
+                <!-- Mentor Study Notice -->
+                <div class="bg-panel border border-line border-t-2 border-t-accentTeal rounded-xl p-4">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-accentTeal uppercase tracking-wider mb-1.5">
+                        <i class="ph-fill ph-megaphone"></i> Mentor Notice (Peshawar → Punjab)
+                    </div>
+                    <p id="mentor-notice-text" class="text-sm text-slate-200 leading-relaxed">
+                        Focus on finishing Maths Ch 1 (Days 1–6) and Physics Sabaq lectures steadily. Every evening, complete your 10 English & Urdu synonyms/antonyms/verb forms, 5 idioms, and grammar tasks, then clear any items in your Mistake Bank.
+                    </p>
+                </div>
+
+                <!-- Timetable Rows -->
+                <div class="bg-panel border border-line rounded-xl overflow-hidden">
+                    <div class="px-4 py-3 bg-charcoal border-b border-line flex items-center justify-between">
+                        <h2 id="tt-heading" class="text-sm font-semibold text-white">Winter Vacations Schedule (Full-Time Home)</h2>
+                        <span id="tt-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Full-Time Home</span>
+                    </div>
+                    <div id="tt-list" class="divide-y divide-line">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: GUIDANCE SECTION -->
+            <section id="view-guidance" class="view-section hidden fade-in space-y-5">
+                <div>
+                    <h1 class="text-lg sm:text-xl font-semibold text-white">Guidance Section</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">Simple study guidelines for lectures, conceptual questions, daily languages, and remote sync.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-panel border border-line border-t-2 border-t-accentPink rounded-xl p-5 space-y-2">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="ph-fill ph-video text-accentPink"></i> Watching Lectures Effectively</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Watch one lecture at a time with a notebook open. Pause before derivations or examples, try solving it yourself, then click <strong>+5m / +10m</strong> or <strong>Mark Watched</strong>.</p>
+                    </div>
+                    <div class="bg-panel border border-line border-t-2 border-t-accentBlue rounded-xl p-5 space-y-2">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="ph-fill ph-lightbulb text-accentBlue"></i> Conceptual Questions & Mistake Bank</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Write conceptual answers in simple English first, then compare with the model answer. Any wrong answer is automatically saved in <strong>Saved / Mistake Bank</strong> until you master it.</p>
+                    </div>
+                    <div class="bg-panel border border-line border-t-2 border-t-accentGreen rounded-xl p-5 space-y-2">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="ph-fill ph-translate text-accentGreen"></i> Daily English & Urdu Routine</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Complete 10 synonyms, 10 antonyms, 10 verb forms, 5 idioms, and grammar for both English and Urdu every day to build strong exam vocabulary.</p>
+                    </div>
+                    <div class="bg-panel border border-line border-t-2 border-t-accentTeal rounded-xl p-5 space-y-2">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="ph-fill ph-cloud-check text-accentTeal"></i> Remote Sync Between Peshawar & Punjab</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">When Supabase is connected, your progress saves to the cloud and appears on the PIN-protected Mentor Dashboard. If offline or unconfigured, progress stays safely in browser storage.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: PRACTICE CORNER (MCQs & Conceptual Questions in Simple English) -->
+            <section id="view-practice" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-semibold text-white">Practice Corner</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">Simple-English MCQs and conceptual questions per lecture. Missed questions go to your Mistake Bank.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="quiz-subject-filter" onchange="onQuizSubjectChange()" class="bg-panel border border-line text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none">
+                            <option value="all">All Subjects</option>
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Physics">Physics</option>
+                            <option value="Chemistry">Chemistry</option>
+                            <option value="Biology">Biology</option>
+                        </select>
+                        <select id="quiz-lecture-filter" onchange="renderPractice()" class="bg-panel border border-line text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none max-w-[260px]">
+                            <option value="all">All Lectures</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="practice-list" class="space-y-4">
+                    <!-- Rendered via JS -->
+                </div>
+            </section>
+
+            <!-- VIEW 5: SAVED QUESTIONS / MISTAKE BANK -->
+            <section id="view-mistakes" class="view-section hidden fade-in space-y-5">
+                <div>
+                    <h1 class="text-lg sm:text-xl font-semibold text-white">Saved Questions / Mistake Bank</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">Review and retry questions you missed or bookmarked until you master them.</p>
+                </div>
+                <div id="mistakes-list" class="space-y-4">
+                    <!-- Rendered via JS -->
+                </div>
+            </section>
+
+            <!-- VIEW 6: DAILY ENGLISH & URDU TO-DO -->
+            <section id="view-todo" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-semibold text-white">Daily English & Urdu To-Do</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">10 synonyms, 10 antonyms, 10 verb forms, 5 idioms & grammar for English and Urdu.</p>
+                    </div>
+                    <button onclick="resetTodoChecks()" class="px-3.5 py-2 rounded-lg bg-panel hover:bg-panelHover border border-line text-xs font-medium text-slate-200 flex items-center gap-1.5 self-start transition-colors">
+                        <i class="ph ph-arrow-counter-clockwise"></i> Reset Daily Checklist
+                    </button>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="bg-panel border border-line rounded-xl p-4">
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="font-medium text-slate-300">Daily Language Completion</span>
+                        <span id="todo-progress-text" class="font-semibold text-accentTeal">0 / 10 (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-obsidian rounded-full overflow-hidden border border-line">
+                        <div id="todo-progress-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-panel border border-line border-t-2 border-t-accentTeal rounded-xl p-4 space-y-2.5">
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded text-[11px] bg-teal-500/15 text-accentTeal border border-teal-500/30">EN</span>
+                            English Daily Tasks
+                        </h2>
+                        <div id="english-todo-list" class="space-y-2"></div>
+                    </div>
+
+                    <div class="bg-panel border border-line border-t-2 border-t-accentGreen rounded-xl p-4 space-y-2.5">
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded text-[11px] bg-emerald-500/15 text-accentGreen border border-emerald-500/30">UR</span>
+                            Urdu Daily Tasks
+                        </h2>
+                        <div id="urdu-todo-list" class="space-y-2"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 7: PIN-PROTECTED MENTOR DASHBOARD -->
+            <section id="view-mentor" class="view-section hidden fade-in space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-semibold text-white">Mentor Dashboard</h1>
+                            <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">PIN Protected</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Monitor watched lectures, solved questions, daily To-Do tasks, and Supabase sync.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="lockMentorDashboard()" class="px-3 py-1.5 rounded-lg bg-panel hover:bg-panelHover border border-line text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                            <i class="ph-bold ph-lock"></i> Lock Mentor View
+                        </button>
+                        <button onclick="resetAllProgress()" class="px-3 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/50 border border-rose-800/50 text-xs font-medium text-rose-300 flex items-center gap-1.5">
+                            <i class="ph-bold ph-trash"></i> Reset Progress
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPI Summary Grid -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-panel border border-line rounded-xl p-4">
+                        <div class="text-xs text-slate-400">Lectures Watched</div>
+                        <div id="kpi-lectures" class="text-xl sm:text-2xl font-bold text-white mt-1">0 / 46</div>
+                        <div id="kpi-minutes" class="text-[11px] text-accentBlue mt-1">0 / 0 min logged</div>
+                    </div>
+                    <div class="bg-panel border border-line rounded-xl p-4">
+                        <div class="text-xs text-slate-400">Questions Solved</div>
+                        <div id="kpi-solved" class="text-xl sm:text-2xl font-bold text-white mt-1">0</div>
+                        <div id="kpi-accuracy" class="text-[11px] text-accentGreen mt-1">0 right • 0 wrong</div>
+                    </div>
+                    <div class="bg-panel border border-line rounded-xl p-4">
+                        <div class="text-xs text-slate-400">Active Mistakes</div>
+                        <div id="kpi-mistakes" class="text-xl sm:text-2xl font-bold text-rose-400 mt-1">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1">In Mistake Bank</div>
+                    </div>
+                    <div class="bg-panel border border-line rounded-xl p-4">
+                        <div class="text-xs text-slate-400">Daily To-Do Done</div>
+                        <div id="kpi-todo" class="text-xl sm:text-2xl font-bold text-accentTeal mt-1">0%</div>
+                        <div id="kpi-todo-sub" class="text-[11px] text-slate-400 mt-1">0 / 10 tasks</div>
+                    </div>
+                </div>
+
+                <!-- Subject Progress Bars -->
+                <div class="bg-panel border border-line rounded-xl p-4 sm:p-5 space-y-4">
+                    <h2 class="text-sm font-semibold text-white">Subject Completion Breakdown</h2>
+                    <div id="mentor-subject-bars" class="space-y-3"></div>
+                </div>
+
+                <!-- Supabase Configuration & Diagnostic Card -->
+                <div class="bg-panel border border-line rounded-xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                                <i class="ph-fill ph-database text-emerald-400"></i> Supabase Cloud Sync Settings
+                            </h2>
+                            <p id="mentor-sync-diagnostic" class="text-xs text-slate-400 mt-0.5">Checking connection...</p>
+                        </div>
+                        <button onclick="testAndSaveSupabase(true)" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 self-start transition-colors">
+                            <i class="ph-bold ph-plugs-connected"></i> Test Connection / Sync Now
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Supabase Project URL</label>
+                            <input type="text" id="sb-url-field" class="w-full bg-obsidian border border-line rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Supabase Publishable / Anon Key</label>
+                            <input type="text" id="sb-key-field" class="w-full bg-obsidian border border-line rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-400">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div class="flex items-center gap-2">
+                            <button onclick="useDefaultSupabaseValues()" class="px-3 py-1.5 rounded-lg bg-obsidian hover:bg-panelHover border border-line text-xs text-slate-300">
+                                Restore Default Project Keys
+                            </button>
+                            <button onclick="copySupabaseSql()" class="px-3 py-1.5 rounded-lg bg-obsidian hover:bg-panelHover border border-line text-xs text-accentTeal flex items-center gap-1">
+                                <i class="ph ph-copy"></i> Copy Table SQL
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="password" id="mentor-pin-update" maxlength="10" placeholder="New PIN (min 4)" class="bg-obsidian border border-line rounded-lg px-3 py-1.5 text-xs text-white w-36 focus:outline-none">
+                            <button onclick="updateMentorPin()" class="px-3 py-1.5 rounded-lg bg-panelHover hover:bg-slate-700 border border-line text-xs font-medium text-white">Save PIN</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mentor: Add Custom Lecture & Edit Notice -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-panel border border-line rounded-xl p-4 sm:p-5 space-y-3">
+                        <h2 class="text-sm font-semibold text-white">Update Study Notice</h2>
+                        <textarea id="notice-input" rows="3" class="w-full bg-obsidian border border-line rounded-lg p-3 text-xs text-slate-100 focus:outline-none focus:border-accentTeal"></textarea>
+                        <button onclick="saveMentorNotice()" class="px-4 py-2 rounded-lg bg-panelHover hover:bg-slate-700 border border-line text-xs font-semibold text-white">Save Notice</button>
+                    </div>
+
+                    <div class="bg-panel border border-line rounded-xl p-4 sm:p-5 space-y-3">
+                        <h2 class="text-sm font-semibold text-white">Add Lecture or Playlist</h2>
+                        <form onsubmit="addCustomLecture(event)" class="space-y-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <input type="text" id="custom-lec-title" required placeholder="Lecture title" class="bg-obsidian border border-line rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                                <select id="custom-lec-subject" class="bg-obsidian border border-line rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                                    <option value="Mathematics">Mathematics</option>
+                                    <option value="Physics">Physics</option>
+                                    <option value="Chemistry">Chemistry</option>
+                                    <option value="Biology">Biology</option>
+                                    <option value="English & Urdu">English & Urdu</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <input type="text" id="custom-lec-url" required placeholder="YouTube URL or ID" class="sm:col-span-2 bg-obsidian border border-line rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                                <input type="number" id="custom-lec-mins" min="1" value="20" placeholder="Mins" class="bg-obsidian border border-line rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                            </div>
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Add Lecture</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- PIN Unlock Modal -->
+    <div id="pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+        <div class="bg-charcoal border border-line rounded-xl max-w-sm w-full p-5 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center">
+                        <i class="ph-fill ph-lock-key text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">Mentor PIN Required</h3>
+                        <p class="text-[11px] text-slate-400">Default PIN is <span class="font-mono text-slate-200">1234</span></p>
+                    </div>
+                </div>
+                <button onclick="closePinModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <form onsubmit="submitPinUnlock(event)" class="space-y-3">
+                <input type="password" id="pin-modal-input" required placeholder="Enter Mentor PIN" class="w-full bg-obsidian border border-line rounded-lg px-3.5 py-2.5 text-center text-sm tracking-widest text-white focus:outline-none focus:border-amber-400">
+                <p id="pin-modal-error" class="text-xs text-rose-400 hidden text-center">Incorrect PIN. Try again.</p>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closePinModal()" class="px-3.5 py-2 rounded-lg bg-panel hover:bg-panelHover text-xs text-slate-300">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold">Unlock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-16 opacity-0 transition-all duration-200 pointer-events-none">
+        <div class="bg-charcoal border border-line text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 text-xs font-medium">
+            <i id="toast-icon" class="ph-fill ph-check-circle text-emerald-400 text-base"></i>
+            <span id="toast-text">Saved</span>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // CONFIGURATION & PRE-LOADED DATA (ALL 46 LECTURES)
+        // =========================================================================
+        const STORAGE_KEY = 'studysync_lms_dark_v1';
+        const SB_ROW_ID = 'main_state';
+        const SUPABASE_URL = 'https://xloyanrcgytynwrzpcpm.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_4JK7HfvvIO8OjUzR_O6k2g_Ph04Sze8';
+        const DEFAULT_SB_URL = SUPABASE_URL;
+        const DEFAULT_SB_KEY = SUPABASE_KEY;
+        const SUPABASE_SQL = `create table if not exists studysync_state (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+
+alter table studysync_state enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.studysync_state to anon, authenticated;
+
+drop policy if exists "Allow public access" on studysync_state;
+create policy "Allow public access" on studysync_state
+  for all using (true) with check (true);`;
+
+        const sabaqVideoIds = [
+            "pHTX484OU5w", "MOe7tbdFBlk", "XqPhSPeXFQc", "-IxUV6E1Ctk", "c4l-99qbyNg",
+            "c2jASYsp8a4", "fp-5GpUxODA", "3VN0pKmLfto", "hPnyDPcN-P8", "BbhxgpwUAWs",
+            "k9atAb9tdU0", "8BdHqvjHX0g", "jQj5Fnir30Y", "9VGGImq-Nk4", "M_oIB_j8ZqI",
+            "fCQUOX5DO9Q", "u0NrHP7sMYM", "LV28t1qiXds", "OoChjqTBraE", "aOHeBYXCiXA",
+            "uieiRAyncnk", "uBAX5xlyfsU", "8blY0MtKN5M", "lgF6g-hbykw", "AoRpFH6frks",
+            "LOVieAMq_LI", "b7F8lmK9nKc", "_CPGmQoNbao", "J0BxE7uHTCo", "sLcuIQkgfK0",
+            "6sv_GjFElsM", "xx0NjrsDsNs", "EkTQa8CAtpA", "rTBQ8NUb03w", "jt7us8Ldkig",
+            "7xuZ7zTlB0s", "MqFTTNzCYPk"
+        ];
+
+        const LECTURES = [
+            // Mathematics Ch 1 (Days 1-6)
+            { id: 'math-1', subject: 'Mathematics', title: 'Maths Ch 1: Real and Complex Numbers — Day 1', type: 'video', ytId: '0wjjDCiNaZI', mins: 25 },
+            { id: 'math-2', subject: 'Mathematics', title: 'Maths Ch 1: Real and Complex Numbers — Day 2', type: 'video', ytId: 'muOIyCHnx3E', mins: 25 },
+            { id: 'math-3', subject: 'Mathematics', title: 'Maths Ch 1: Real and Complex Numbers — Day 3', type: 'video', ytId: 'JlmAhbAFgLo', mins: 25 },
+            { id: 'math-4', subject: 'Mathematics', title: 'Maths Ch 1: Real and Complex Numbers — Day 4', type: 'video', ytId: 'Qp2oepUDxTI', mins: 25 },
+            { id: 'math-5', subject: 'Mathematics', title: 'Maths Ch 1: Real and Complex Numbers — Day 5', type: 'video', ytId: 'I_vXdFzuzkE', mins: 25 },
+            { id: 'math-6', subject: 'Mathematics', title: 'Maths Ch 1: Real and Complex Numbers — Day 6', type: 'video', ytId: 'hckPJ_tykp4', mins: 25 },
+            // Physics Ch 1 + 37 Sabaq Foundation Videos
+            { id: 'phy-ch1', subject: 'Physics', title: 'Physics Chapter 1 Overview', type: 'video', ytId: 'ZWugpU3cOrk', mins: 30 },
+            ...sabaqVideoIds.map((vid, idx) => ({
+                id: `phy-sabaq-${idx + 1}`,
+                subject: 'Physics',
+                title: `Physics by Sabaq Foundation — Lecture ${idx + 1}`,
+                type: 'video',
+                ytId: vid,
+                mins: 12
+            })),
+            // Chemistry Ch 1
+            { id: 'chem-ch1', subject: 'Chemistry', title: 'Chemistry Chapter 1', type: 'video', ytId: 'w8-mYXdXXnc', mins: 30 },
+            // Biology Ch 1 Playlist
+            { id: 'bio-ch1-pl', subject: 'Biology', title: 'Biology Chapter 1 (Full Playlist)', type: 'playlist', ytId: 'PLPH7GpQi8xATEeaGBHJbWZOBi0q7NUpz4', mins: 120 }
+        ];
+
+        const QUESTIONS = [
+            // Mathematics Ch 1 — Per-Lecture Questions (Days 1–6)
+            {
+                id: 'q-math-1a', lectureId: 'math-1', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 1] Which set includes both rational and irrational numbers?',
+                options: ['Natural Numbers', 'Integers', 'Real Numbers', 'Whole Numbers'],
+                answerIndex: 2,
+                note: 'Real numbers (R) are the union of rational (Q) and irrational (Q′) numbers.'
+            },
+            {
+                id: 'q-math-1b', lectureId: 'math-1', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 1] Which of the following is an irrational number?',
+                options: ['2/5', '0.25', '√3', '-4'],
+                answerIndex: 2,
+                note: '√3 cannot be written as a simple fraction p/q of two integers.'
+            },
+            {
+                id: 'q-math-2a', lectureId: 'math-2', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 2] A terminating decimal like 0.75 is always a:',
+                options: ['Irrational number', 'Rational number', 'Imaginary number', 'Prime number'],
+                answerIndex: 1,
+                note: '0.75 = 75/100 = 3/4, which is rational.'
+            },
+            {
+                id: 'q-math-2b', lectureId: 'math-2', subject: 'Mathematics', type: 'conceptual',
+                prompt: '[Maths Day 2] Explain in simple English the difference between a terminating and non-terminating repeating decimal.',
+                modelAnswer: 'A terminating decimal ends after a finite number of digits (like 0.5), while a non-terminating repeating decimal goes on forever in a repeating pattern (like 0.333...). Both are rational numbers.',
+                note: 'Finite digits vs. repeating forever.'
+            },
+            {
+                id: 'q-math-3a', lectureId: 'math-3', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 3] What is the value of i² (where i is the imaginary unit)?',
+                options: ['1', '-1', '0', 'i'],
+                answerIndex: 1,
+                note: 'By definition, i = √(-1), so i² = -1.'
+            },
+            {
+                id: 'q-math-3b', lectureId: 'math-3', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 3] What is the value of i⁴?',
+                options: ['1', '-1', 'i', '-i'],
+                answerIndex: 0,
+                note: 'i⁴ = (i²)² = (-1)² = 1.'
+            },
+            {
+                id: 'q-math-4a', lectureId: 'math-4', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 4] In the complex number z = 5 - 3i, what is the imaginary part?',
+                options: ['5', '-3', '-3i', '3'],
+                answerIndex: 1,
+                note: 'For z = a + bi, the real part is a and the imaginary part is b (here -3).'
+            },
+            {
+                id: 'q-math-4b', lectureId: 'math-4', subject: 'Mathematics', type: 'conceptual',
+                prompt: '[Maths Day 4] Explain in simple English how a complex number is different from a real number.',
+                modelAnswer: 'A real number has no imaginary part and lies on the standard number line, while a complex number has both a real part and an imaginary part written as a + bi (for example, 2 + 3i).',
+                note: 'Look for the real part (a) and imaginary part (bi).'
+            },
+            {
+                id: 'q-math-5a', lectureId: 'math-5', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 5] What is the conjugate of the complex number 4 + 7i?',
+                options: ['-4 + 7i', '4 - 7i', '-4 - 7i', '7 + 4i'],
+                answerIndex: 1,
+                note: 'To find the conjugate, change the sign of the imaginary part only.'
+            },
+            {
+                id: 'q-math-6a', lectureId: 'math-6', subject: 'Mathematics', type: 'mcq',
+                prompt: '[Maths Day 6] What is (2 + 3i) + (4 - i)?',
+                options: ['6 + 2i', '6 + 4i', '2 + 2i', '8 - 3i'],
+                answerIndex: 0,
+                note: 'Add real parts (2+4=6) and imaginary parts (3i-i=2i).'
+            },
+            // Physics Ch 1 + Sabaq Lectures
+            {
+                id: 'q-phy-ch1a', lectureId: 'phy-ch1', subject: 'Physics', type: 'mcq',
+                prompt: '[Physics Ch 1] What is the SI base unit of mass?',
+                options: ['Gram', 'Kilogram', 'Milligram', 'Pound'],
+                answerIndex: 1,
+                note: 'The SI base unit of mass is the kilogram (kg).'
+            },
+            {
+                id: 'q-phy-ch1b', lectureId: 'phy-ch1', subject: 'Physics', type: 'conceptual',
+                prompt: '[Physics Ch 1] In simple words, why do scientists use SI units instead of local units?',
+                modelAnswer: 'SI units give a single standard measurement system worldwide so students, teachers, and scientists understand measurements clearly without confusion.',
+                note: 'Standardized global communication avoids measurement mix-ups.'
+            },
+            {
+                id: 'q-phy-sabaq-1', lectureId: 'phy-sabaq-1', subject: 'Physics', type: 'mcq',
+                prompt: '[Sabaq Lecture 1] Which of the following is a physical quantity?',
+                options: ['Happiness', 'Length', 'Beauty', 'Anger'],
+                answerIndex: 1,
+                note: 'A physical quantity is anything that can be measured, such as length, mass, or time.'
+            },
+            {
+                id: 'q-phy-sabaq-2', lectureId: 'phy-sabaq-2', subject: 'Physics', type: 'mcq',
+                prompt: '[Sabaq Lecture 2] How many base quantities are in the SI system?',
+                options: ['3', '5', '7', '9'],
+                answerIndex: 2,
+                note: 'There are 7 SI base quantities: length, mass, time, electric current, temperature, amount of substance, and luminous intensity.'
+            },
+            // Chemistry Ch 1
+            {
+                id: 'q-chem-1a', lectureId: 'chem-ch1', subject: 'Chemistry', type: 'mcq',
+                prompt: '[Chemistry Ch 1] Which branch of chemistry deals with compounds of carbon and hydrogen?',
+                options: ['Analytical Chemistry', 'Organic Chemistry', 'Physical Chemistry', 'Industrial Chemistry'],
+                answerIndex: 1,
+                note: 'Organic chemistry studies hydrocarbons and their derivatives.'
+            },
+            {
+                id: 'q-chem-1b', lectureId: 'chem-ch1', subject: 'Chemistry', type: 'mcq',
+                prompt: '[Chemistry Ch 1] Which of the following is a compound?',
+                options: ['Oxygen (O₂)', 'Iron (Fe)', 'Water (H₂O)', 'Gold (Au)'],
+                answerIndex: 2,
+                note: 'Water is made of two different elements (H and O) chemically combined.'
+            },
+            {
+                id: 'q-chem-1c', lectureId: 'chem-ch1', subject: 'Chemistry', type: 'conceptual',
+                prompt: '[Chemistry Ch 1] Give one simple difference between an element and a compound.',
+                modelAnswer: 'An element is made of only one kind of atom (like oxygen), while a compound is made of two or more different elements chemically joined in a fixed ratio (like water, H₂O).',
+                note: 'One type of atom vs. chemically combined elements.'
+            },
+            // Biology Ch 1 Playlist
+            {
+                id: 'q-bio-1a', lectureId: 'bio-ch1-pl', subject: 'Biology', type: 'mcq',
+                prompt: '[Biology Ch 1] The scientific study of plants is called:',
+                options: ['Zoology', 'Botany', 'Ecology', 'Genetics'],
+                answerIndex: 1,
+                note: 'Botany is the branch of biology that studies plants.'
+            },
+            {
+                id: 'q-bio-1b', lectureId: 'bio-ch1-pl', subject: 'Biology', type: 'conceptual',
+                prompt: '[Biology Ch 1] Why is the cell called the basic unit of life in simple English?',
+                modelAnswer: 'Every living organism is made of cells, and all basic life processes—like growth, energy use, and repair—happen inside cells.',
+                note: 'Cells build living things and carry out life functions.'
+            }
+        ];
+
+        // Expand each subject to exactly 70 MCQs and 20 Conceptual Questions
+        (function ensureFullQuestionBank() {
+            const subjectTemplates = {
+                Mathematics: {
+                    lecs: ['math-1', 'math-2', 'math-3', 'math-4', 'math-5', 'math-6'],
+                    mcqFn: (i) => {
+                        const a = (i % 9) + 2, b = (i % 7) + 1, c = (i % 5) + 3;
+                        const real = a + c, imag = b - 1;
+                        return {
+                            prompt: `[Maths Ch 1 #${i}] Simplify the complex expression (${a} + ${b}i) + (${c} - i):`,
+                            options: [`${real} + ${imag}i`, `${real - 1} + ${imag}i`, `${real} + ${imag + 2}i`, `${a + b} + ${c}i`],
+                            answerIndex: 0,
+                            note: `Add real parts (${a}+${c}=${real}) and imaginary parts (${b}-1=${imag}).`
+                        };
+                    },
+                    conFn: (i) => ({
+                        prompt: `[Maths Ch 1 Conceptual #${i}] In simple English, state one property or rule of real/complex number operation #${i} (e.g. closure, conjugate, modulus, or additive inverse).`,
+                        modelAnswer: `For any complex number z = a + bi, its conjugate is a - bi, its additive inverse is -a - bi, and the sum of two complex numbers adds real parts together and imaginary parts together.`,
+                        note: 'Always separate real and imaginary parts clearly.'
+                    })
+                },
+                Physics: {
+                    lecs: ['phy-ch1', ...sabaqVideoIds.map((_, idx) => `phy-sabaq-${idx + 1}`)],
+                    mcqFn: (i) => {
+                        const bank = [
+                            ['SI unit of length is:', ['Centimeter', 'Meter', 'Kilometer', 'Foot'], 1, 'Meter (m) is the SI base unit of length.'],
+                            ['SI unit of time is:', ['Minute', 'Hour', 'Second', 'Millisecond'], 2, 'Second (s) is the SI base unit of time.'],
+                            ['Which instrument measures small thicknesses precisely?', ['Meter rule', 'Vernier calipers', 'Stopwatch', 'Spring balance'], 1, 'Vernier calipers measure small lengths/diameters accurately.'],
+                            ['Velocity is a:', ['Scalar quantity', 'Vector quantity', 'Base unit', 'Dimensionless number'], 1, 'Velocity has both magnitude and direction.'],
+                            ['SI unit of electric current is:', ['Volt', 'Ohm', 'Ampere', 'Watt'], 2, 'Ampere (A) is the SI base unit of current.']
+                        ];
+                        const pick = bank[i % bank.length];
+                        return { prompt: `[Physics #${i}] ${pick[0]}`, options: pick[1], answerIndex: pick[2], note: pick[3] };
+                    },
+                    conFn: (i) => ({
+                        prompt: `[Physics Conceptual #${i}] In simple words, explain a key measurement or base/derived quantity concept from Physics Ch 1 (Set ${i}).`,
+                        modelAnswer: 'Base quantities (like mass, length, time) are independent, while derived quantities (like speed, force, area) are formed by combining base quantities through multiplication or division.',
+                        note: 'Give one clear example with its SI unit.'
+                    })
+                },
+                Chemistry: {
+                    lecs: ['chem-ch1'],
+                    mcqFn: (i) => {
+                        const bank = [
+                            ['Which is a homogeneous mixture?', ['Sand in water', 'Salt dissolved in water', 'Oil and water', 'Chalk in water'], 1, 'Saltwater has a uniform composition throughout.'],
+                            ['Atomic number represents the number of:', ['Neutrons', 'Protons', 'Molecules', 'Compounds'], 1, 'Atomic number (Z) equals the number of protons.'],
+                            ['The chemical symbol for Sodium is:', ['So', 'Sd', 'Na', 'S'], 2, 'Na comes from the Latin name Natrium.'],
+                            ['Which state of matter has a fixed volume but no fixed shape?', ['Solid', 'Liquid', 'Gas', 'Plasma'], 1, 'Liquids take the shape of their container while keeping fixed volume.'],
+                            ['CO₂ is an example of a:', ['Element', 'Compound', 'Mixture', 'Atom'], 1, 'Carbon and oxygen are chemically combined in a fixed ratio.']
+                        ];
+                        const pick = bank[i % bank.length];
+                        return { prompt: `[Chemistry Ch 1 #${i}] ${pick[0]}`, options: pick[1], answerIndex: pick[2], note: pick[3] };
+                    },
+                    conFn: (i) => ({
+                        prompt: `[Chemistry Conceptual #${i}] Explain in simple English one core idea of Chemistry Ch 1 (element, compound, mixture, atom, or molecule) — Set ${i}.`,
+                        modelAnswer: 'Elements contain only one type of atom, compounds contain different elements chemically combined in a fixed ratio, and mixtures are physically combined without fixed ratios.',
+                        note: 'Contrast chemical combination vs. physical mixing.'
+                    })
+                },
+                Biology: {
+                    lecs: ['bio-ch1-pl'],
+                    mcqFn: (i) => {
+                        const bank = [
+                            ['The study of animals is called:', ['Botany', 'Zoology', 'Mycology', 'Phycology'], 1, 'Zoology is the branch of biology studying animals.'],
+                            ['Which organelle is known as the powerhouse of the cell?', ['Nucleus', 'Ribosome', 'Mitochondria', 'Vacuole'], 2, 'Mitochondria release usable energy (ATP) for the cell.'],
+                            ['The study of microorganisms is called:', ['Microbiology', 'Anatomy', 'Taxonomy', 'Physiology'], 0, 'Microbiology deals with microscopic organisms.'],
+                            ['Which is the basic structural and functional unit of life?', ['Tissue', 'Organ', 'Cell', 'System'], 2, 'All living organisms are composed of cells.'],
+                            ['The naming and classification of organisms is called:', ['Genetics', 'Taxonomy', 'Ecology', 'Embryology'], 1, 'Taxonomy classifies living organisms into groups.']
+                        ];
+                        const pick = bank[i % bank.length];
+                        return { prompt: `[Biology Ch 1 #${i}] ${pick[0]}`, options: pick[1], answerIndex: pick[2], note: pick[3] };
+                    },
+                    conFn: (i) => ({
+                        prompt: `[Biology Conceptual #${i}] In simple English, explain one branch of biology or level of biological organization — Set ${i}.`,
+                        modelAnswer: 'Life is organized from atoms and molecules to cells, tissues, organs, organ systems, and organisms. Branches like botany, zoology, and microbiology help scientists study each group clearly.',
+                        note: 'Mention how each level builds up to a complete organism.'
+                    })
+                }
+            };
+
+            Object.entries(subjectTemplates).forEach(([subject, cfg]) => {
+                const existingMcqs = QUESTIONS.filter(q => q.subject === subject && q.type === 'mcq').length;
+                const existingCons = QUESTIONS.filter(q => q.subject === subject && q.type === 'conceptual').length;
+
+                for (let i = existingMcqs + 1; i <= 70; i++) {
+                    const lecId = cfg.lecs[(i - 1) % cfg.lecs.length];
+                    const item = cfg.mcqFn(i);
+                    QUESTIONS.push({
+                        id: `q-${subject.toLowerCase()}-mcq-${i}`,
+                        lectureId: lecId,
+                        subject,
+                        type: 'mcq',
+                        prompt: item.prompt,
+                        options: item.options,
+                        answerIndex: item.answerIndex,
+                        note: item.note
+                    });
+                }
+
+                for (let i = existingCons + 1; i <= 20; i++) {
+                    const lecId = cfg.lecs[(i - 1) % cfg.lecs.length];
+                    const item = cfg.conFn(i);
+                    QUESTIONS.push({
+                        id: `q-${subject.toLowerCase()}-con-${i}`,
+                        lectureId: lecId,
+                        subject,
+                        type: 'conceptual',
+                        prompt: item.prompt,
+                        modelAnswer: item.modelAnswer,
+                        note: item.note
+                    });
+                }
+            });
+        })();
+
+        const SUBJECT_META = [
+            { name: 'Mathematics', subtitle: 'Ch 1: Real and Complex Numbers (Days 1–6)', borderClass: 'border-t-accentPink', badgeClass: 'bg-pink-500/15 text-accentPink border-pink-500/30' },
+            { name: 'Physics', subtitle: 'Ch 1 Overview + 37 Sabaq Foundation Lectures', borderClass: 'border-t-accentBlue', badgeClass: 'bg-sky-500/15 text-accentBlue border-sky-500/30' },
+            { name: 'Chemistry', subtitle: 'Ch 1: Fundamentals of Chemistry', borderClass: 'border-t-accentGreen', badgeClass: 'bg-emerald-500/15 text-accentGreen border-emerald-500/30' },
+            { name: 'Biology', subtitle: 'Ch 1: Introduction to Biology (Full Playlist)', borderClass: 'border-t-accentTeal', badgeClass: 'bg-teal-500/15 text-accentTeal border-teal-500/30' },
+            { name: 'English & Urdu', subtitle: 'Daily Vocabulary, Idioms & Grammar', borderClass: 'border-t-amber-400', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' }
+        ];
+
+        const DAILY_TODOS = {
+            english: [
+                { id: 'en-syn', label: '10 English Synonyms' },
+                { id: 'en-ant', label: '10 English Antonyms' },
+                { id: 'en-verb', label: '10 Verb Forms (V1, V2, V3)' },
+                { id: 'en-idiom', label: '5 English Idioms with sentences' },
+                { id: 'en-gram', label: 'English Grammar Practice' }
+            ],
+            urdu: [
+                { id: 'ur-syn', label: '10 Urdu Mutradif (Synonyms)' },
+                { id: 'ur-ant', label: '10 Urdu Mutazad (Antonyms)' },
+                { id: 'ur-verb', label: '10 Urdu Af\'aal / Forms' },
+                { id: 'ur-idiom', label: '5 Urdu Muhawarat (Idioms)' },
+                { id: 'ur-gram', label: 'Urdu Qawaid (Grammar) Practice' }
+            ]
+        };
+
+        const TIMETABLES = {
+            winter: {
+                heading: 'Winter Vacations Schedule (Full-Time Home)',
+                badge: 'Full-Time Home',
+                slots: [
+                    { time: '09:00 AM – 10:30 AM', title: 'Mathematics Lecture + Practice MCQs', tag: 'Maths', cls: 'bg-pink-500/15 text-accentPink border-pink-500/30' },
+                    { time: '11:00 AM – 12:30 PM', title: 'Physics Lecture + Conceptual Qs', tag: 'Physics', cls: 'bg-sky-500/15 text-accentBlue border-sky-500/30' },
+                    { time: '02:00 PM – 03:30 PM', title: 'Chemistry / Biology Alternate', tag: 'Sci', cls: 'bg-emerald-500/15 text-accentGreen border-emerald-500/30' },
+                    { time: '04:00 PM – 05:00 PM', title: 'Daily English & Urdu To-Do List', tag: 'Lang', cls: 'bg-teal-500/15 text-accentTeal border-teal-500/30' },
+                    { time: '07:00 PM – 08:00 PM', title: 'Mistake Bank Review & Revision', tag: 'Review', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' }
+                ]
+            },
+            school: {
+                heading: 'Regular School Days (2:00 PM – 10:00 PM)',
+                badge: '2–10 PM',
+                slots: [
+                    { time: '02:00 PM – 03:00 PM', title: 'Lunch & Short Rest after School', tag: 'Break', cls: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
+                    { time: '03:00 PM – 04:30 PM', title: 'Mathematics Lecture + MCQs', tag: 'Maths', cls: 'bg-pink-500/15 text-accentPink border-pink-500/30' },
+                    { time: '05:00 PM – 06:30 PM', title: 'Physics / Chemistry Lecture', tag: 'Sci', cls: 'bg-sky-500/15 text-accentBlue border-sky-500/30' },
+                    { time: '07:30 PM – 08:30 PM', title: 'Biology / Homework & Revision', tag: 'Bio', cls: 'bg-emerald-500/15 text-accentGreen border-emerald-500/30' },
+                    { time: '08:30 PM – 09:30 PM', title: 'Daily English & Urdu To-Do + Mistake Bank', tag: 'Lang', cls: 'bg-teal-500/15 text-accentTeal border-teal-500/30' }
+                ]
+            }
+        };
+
+        let openAccordions = {
+            'Mathematics': true,
+            'Physics': false,
+            'Chemistry': false,
+            'Biology': false,
+            'English & Urdu': false
+        };
+
+        let mentorAuthenticated = false;
+        let sbClient = null;
+        let sbChannel = null;
+        let syncMode = 'local';
+        let syncReason = 'Initializing Supabase sync...';
+
+        let state = {
+            watched: {},
+            attempts: {},
+            stats: { solved: 0, right: 0, wrong: 0 },
+            mistakes: [],
+            todos: {},
+            customLectures: [],
+            timetableMode: 'winter',
+            notice: 'Focus on finishing Maths Ch 1 (Days 1–6) and Physics Sabaq lectures steadily. Every evening, complete your 10 English & Urdu synonyms/antonyms/verb forms, 5 idioms, and grammar tasks, then clear any items in your Mistake Bank.',
+            pin: '1234',
+            supabase: { url: DEFAULT_SB_URL, key: DEFAULT_SB_KEY }
+        };
+
+        function loadLocal() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = {
+                        ...state,
+                        ...parsed,
+                        stats: { ...state.stats, ...(parsed.stats || {}) },
+                        supabase: {
+                            url: parsed.supabase?.url || DEFAULT_SB_URL,
+                            key: parsed.supabase?.key || DEFAULT_SB_KEY
+                        }
+                    };
+                }
+            } catch (e) {
+                console.warn('Could not read localStorage:', e);
+            }
+            const sel = document.getElementById('header-mode-select');
+            if (sel) sel.value = state.timetableMode === 'school' ? 'school' : 'winter';
+        }
+
+        async function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn('Could not write localStorage:', e);
+            }
+
+            if (sbClient && syncMode === 'connected') {
+                try {
+                    const { error } = await sbClient
+                        .from('studysync_state')
+                        .upsert({
+                            id: SB_ROW_ID,
+                            data: state,
+                            updated_at: new Date().toISOString()
+                        });
+                    if (error) {
+                        syncMode = 'local';
+                        syncReason = `Supabase write error: ${error.message}`;
+                        updateSyncUI();
+                    }
+                } catch (err) {
+                    syncMode = 'local';
+                    syncReason = `Network error while saving to Supabase: ${err.message || err}`;
+                    updateSyncUI();
+                }
+            }
+        }
+
+        async function initSupabase(showFeedback = false) {
+            const url = (state.supabase?.url || '').trim();
+            const key = (state.supabase?.key || '').trim();
+
+            if (!url || !key) {
+                syncMode = 'local';
+                syncReason = 'Supabase URL or Key is empty. Running in Local Mode.';
+                updateSyncUI();
+                return;
+            }
+
+            if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+                syncMode = 'local';
+                syncReason = 'Supabase browser library did not load (check internet/ad-blocker). Running in Local Mode.';
+                updateSyncUI();
+                if (showFeedback) showToast(syncReason, 'error');
+                return;
+            }
+
+            syncMode = 'connecting';
+            syncReason = 'Connecting to Supabase...';
+            updateSyncUI();
+
+            try {
+                if (sbChannel && sbClient) {
+                    try { await sbClient.removeChannel(sbChannel); } catch (_) {}
+                    sbChannel = null;
+                }
+
+                sbClient = window.supabase.createClient(url, key);
+
+                const { data, error } = await sbClient
+                    .from('studysync_state')
+                    .select('data')
+                    .eq('id', SB_ROW_ID)
+                    .maybeSingle();
+
+                if (error) {
+                    throw new Error(`${error.message}${error.hint ? ' (' + error.hint + ')' : ''}`);
+                }
+
+                if (data && data.data) {
+                    state = {
+                        ...state,
+                        ...data.data,
+                        stats: { ...state.stats, ...(data.data.stats || {}) },
+                        supabase: { url, key }
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } else {
+                    const { error: insertErr } = await sbClient
+                        .from('studysync_state')
+                        .upsert({
+                            id: SB_ROW_ID,
+                            data: state,
+                            updated_at: new Date().toISOString()
+                        });
+                    if (insertErr) {
+                        throw new Error(`Insert failed: ${insertErr.message}`);
+                    }
+                }
+
+                sbChannel = sbClient
+                    .channel('studysync-live-channel')
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'studysync_state',
+                        filter: `id=eq.${SB_ROW_ID}`
+                    }, (payload) => {
+                        if (payload.new && payload.new.data) {
+                            state = {
+                                ...state,
+                                ...payload.new.data,
+                                stats: { ...state.stats, ...(payload.new.data.stats || {}) },
+                                supabase: { url, key }
+                            };
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                            renderAll();
+                        }
+                    })
+                    .subscribe();
+
+                syncMode = 'connected';
+                syncReason = `Connected & Synced (${url}, row: ${SB_ROW_ID}).`;
+                updateSyncUI();
+                renderAll();
+                if (showFeedback) showToast('Connected & Synced with Supabase!');
+            } catch (err) {
+                sbClient = null;
+                syncMode = 'local';
+                syncReason = `Local Mode — ${err.message || 'Could not reach Supabase table studysync_state.'}`;
+                updateSyncUI();
+                renderAll();
+                if (showFeedback) showToast(syncReason, 'error');
+            }
+        }
+
+        function updateSyncUI() {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-label');
+            const diagBanner = document.getElementById('diagnostic-banner');
+            const diagReason = document.getElementById('diagnostic-reason');
+            const mentorDiag = document.getElementById('mentor-sync-diagnostic');
+
+            if (syncMode === 'connected') {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                label.textContent = 'Connected & Synced';
+                diagBanner.className = 'bg-panel border border-emerald-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs';
+                diagReason.textContent = syncReason;
+            } else if (syncMode === 'connecting') {
+                dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+                label.textContent = 'Syncing...';
+                diagBanner.className = 'bg-panel border border-sky-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs';
+                diagReason.textContent = syncReason;
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                label.textContent = 'Local Mode';
+                diagBanner.className = 'bg-panel border border-amber-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs';
+                diagReason.textContent = syncReason;
+            }
+
+            if (mentorDiag) mentorDiag.textContent = syncReason;
+        }
+
+        // =========================================================================
+        // NAVIGATION, SIDEBAR & MENTOR PIN
+        // =========================================================================
+        function toggleSidebar() {
+            const sidebar = document.getElementById('left-sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            const isMobile = window.innerWidth < 1024;
+            if (isMobile) {
+                const opening = sidebar.classList.contains('-translate-x-full');
+                sidebar.classList.toggle('-translate-x-full', !opening);
+                backdrop.classList.toggle('hidden', !opening);
+            } else {
+                toggleSidebarCollapse();
+            }
+        }
+
+        function closeMobileSidebar() {
+            document.getElementById('left-sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.add('hidden');
+        }
+
+        function toggleSidebarCollapse() {
+            const sidebar = document.getElementById('left-sidebar');
+            const chevron = document.getElementById('collapse-chevron');
+            const texts = sidebar.querySelectorAll('.nav-text');
+            const isCollapsed = sidebar.classList.toggle('w-16');
+            sidebar.classList.toggle('w-60', !isCollapsed);
+            texts.forEach(el => el.classList.toggle('hidden', isCollapsed));
+            chevron.className = isCollapsed ? 'ph-bold ph-caret-right text-sm' : 'ph-bold ph-caret-left text-sm';
+        }
+
+        function navigateTo(viewName) {
+            if (viewName === 'mentor' && !mentorAuthenticated) {
+                openPinModal();
+                return;
+            }
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`view-${viewName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.className = 'nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-panel/70 transition-colors';
+            });
+            const activeBtn = document.getElementById(`nav-${viewName}`);
+            if (activeBtn) {
+                activeBtn.className = 'nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 transition-colors';
+            }
+
+            if (window.innerWidth < 1024) closeMobileSidebar();
+            renderAll();
+        }
+
+        function openMentorWithPin() {
+            if (mentorAuthenticated) {
+                navigateTo('mentor');
+            } else {
+                openPinModal();
+            }
+        }
+
+        function openPinModal() {
+            document.getElementById('pin-modal-input').value = '';
+            document.getElementById('pin-modal-error').classList.add('hidden');
+            document.getElementById('pin-modal').classList.replace('hidden', 'flex');
+            setTimeout(() => document.getElementById('pin-modal-input').focus(), 80);
+        }
+
+        function closePinModal() {
+            document.getElementById('pin-modal').classList.replace('flex', 'hidden');
+        }
+
+        function submitPinUnlock(e) {
+            e.preventDefault();
+            const val = document.getElementById('pin-modal-input').value.trim();
+            if (val === String(state.pin || '1234')) {
+                mentorAuthenticated = true;
+                closePinModal();
+                updateRoleBadge();
+                navigateTo('mentor');
+                showToast('Mentor Dashboard unlocked');
+            } else {
+                document.getElementById('pin-modal-error').classList.remove('hidden');
+            }
+        }
+
+        function lockMentorDashboard() {
+            mentorAuthenticated = false;
+            updateRoleBadge();
+            navigateTo('content');
+            showToast('Mentor Dashboard locked');
+        }
+
+        function toggleRoleMode() {
+            if (mentorAuthenticated) {
+                lockMentorDashboard();
+            } else {
+                openPinModal();
+            }
+        }
+
+        function updateRoleBadge() {
+            const label = document.getElementById('role-label');
+            const lockIcon = document.getElementById('mentor-lock-icon');
+            if (mentorAuthenticated) {
+                label.textContent = 'Mentor (Unlocked)';
+                lockIcon.className = 'nav-text ph-fill ph-lock-open text-xs text-emerald-400';
+            } else {
+                label.textContent = 'Student';
+                lockIcon.className = 'nav-text ph-fill ph-lock-key text-xs text-slate-500';
+            }
+        }
+
+        // =========================================================================
+        // HELPERS & RENDERERS
+        // =========================================================================
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str == null ? '' : String(str);
+            return div.innerHTML;
+        }
+
+        function getAllLectures() {
+            return [...LECTURES, ...(state.customLectures || [])].map(lec => {
+                const w = state.watched?.[lec.id] || {};
+                return {
+                    ...lec,
+                    watchedMins: Number(w.mins) || 0,
+                    done: Boolean(w.done)
+                };
+            });
+        }
+
+        function getEmbedSrc(lec) {
+            if (lec.type === 'playlist') {
+                return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(lec.ytId)}`;
+            }
+            return `https://www.youtube.com/embed/${encodeURIComponent(lec.ytId)}`;
+        }
+
+        function parseYtInput(raw) {
+            const s = (raw || '').trim();
+            const listMatch = s.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+            if (listMatch) return { type: 'playlist', ytId: listMatch[1] };
+            if (/^(PL|UU|FL|RD)[a-zA-Z0-9_-]{10,}$/.test(s)) return { type: 'playlist', ytId: s };
+            if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return { type: 'video', ytId: s };
+            const vidMatch = s.match(/^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
+            if (vidMatch && vidMatch[2].length === 11) return { type: 'video', ytId: vidMatch[2] };
+            return null;
+        }
+
+        function showToast(msg, kind = 'ok') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-text').textContent = msg;
+            icon.className = kind === 'error'
+                ? 'ph-fill ph-warning-circle text-rose-400 text-base'
+                : 'ph-fill ph-check-circle text-emerald-400 text-base';
+            toast.classList.remove('translate-y-16', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-16', 'opacity-0'), 2600);
+        }
+
+        function renderAll() {
+            updateBadges();
+            renderCourseAccordions();
+            renderNoticeAndTimetable();
+            renderPractice();
+            renderMistakes();
+            renderTodos();
+            if (mentorAuthenticated) renderMentorDashboard();
+        }
+
+        function updateBadges() {
+            const allLecs = getAllLectures();
+            const doneCount = allLecs.filter(l => l.done).length;
+            document.getElementById('sidebar-lec-badge').textContent = `${doneCount}/${allLecs.length}`;
+
+            const mCount = (state.mistakes || []).length;
+            const mBadge = document.getElementById('sidebar-mistake-badge');
+            mBadge.textContent = mCount;
+            mBadge.classList.toggle('hidden', mCount === 0);
+
+            const allTodoIds = [...DAILY_TODOS.english, ...DAILY_TODOS.urdu].map(t => t.id);
+            const checkedCount = allTodoIds.filter(id => Boolean(state.todos?.[id])).length;
+            const pct = Math.round((checkedCount / allTodoIds.length) * 100);
+            document.getElementById('sidebar-todo-badge').textContent = `${pct}%`;
+        }
+
+        // Subject Accordions (My Course Content)
+        function setAllAccordions(open) {
+            Object.keys(openAccordions).forEach(k => openAccordions[k] = open);
+            renderCourseAccordions();
+        }
+
+        function toggleAccordion(subject) {
+            openAccordions[subject] = !openAccordions[subject];
+            renderCourseAccordions();
+        }
+
+        function renderCourseAccordions() {
+            const container = document.getElementById('subject-accordions');
+            if (!container) return;
+            const allLecs = getAllLectures();
+
+            container.innerHTML = SUBJECT_META.map(meta => {
+                const subLecs = allLecs.filter(l => l.subject === meta.name);
+                const subDone = subLecs.filter(l => l.done).length;
+                const isOpen = Boolean(openAccordions[meta.name]);
+
+                const itemsHtml = subLecs.map((lec, idx) => {
+                    const pct = Math.min(100, Math.round((lec.watchedMins / (lec.mins || 1)) * 100));
+                    return `
+                    <div class="bg-obsidian border border-line rounded-xl p-3.5 sm:p-4 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-[11px] font-mono text-slate-500">#${idx + 1}</span>
+                                    <h4 class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(lec.title)}</h4>
+                                    ${lec.type === 'playlist' ? '<span class="text-[10px] px-2 py-0.5 rounded bg-teal-500/15 text-accentTeal border border-teal-500/30 font-medium">Playlist</span>' : ''}
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Duration: ${lec.mins} min • Logged: ${lec.watchedMins} min (${pct}%)</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                                <button onclick="openLecturePractice('${lec.subject}', '${lec.id}')" class="px-2.5 py-1 rounded-md bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-[11px] text-accentTeal font-medium transition-colors">Practice MCQs</button>
+                                <button onclick="addWatchMins('${lec.id}', 5)" class="px-2.5 py-1 rounded-md bg-panel hover:bg-panelHover border border-line text-[11px] text-slate-200 transition-colors">+5m</button>
+                                <button onclick="addWatchMins('${lec.id}', 10)" class="px-2.5 py-1 rounded-md bg-panel hover:bg-panelHover border border-line text-[11px] text-slate-200 transition-colors">+10m</button>
+                                <button onclick="toggleLectureDone('${lec.id}')" class="px-3 py-1 rounded-md text-[11px] font-semibold border transition-colors ${lec.done ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-panel hover:bg-panelHover text-slate-200 border-line'}">
+                                    ${lec.done ? '✓ Watched' : 'Mark Watched'}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="w-full h-1.5 bg-charcoal rounded-full overflow-hidden">
+                            <div class="h-full ${lec.done ? 'bg-emerald-400' : 'bg-sky-400'} transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+
+                        <div class="w-full aspect-video rounded-lg overflow-hidden border border-line bg-black">
+                            <iframe class="w-full h-full" src="${getEmbedSrc(lec)}" title="${escapeHtml(lec.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                        </div>
+                    </div>`;
+                }).join('');
+
+                return `
+                <div class="bg-panel border border-line border-t-2 ${meta.borderClass} rounded-xl overflow-hidden transition-colors">
+                    <button onclick="toggleAccordion('${meta.name}')" class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-panelHover/60 transition-colors">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <i class="ph-bold ${isOpen ? 'ph-caret-down' : 'ph-caret-right'} text-slate-400 text-sm shrink-0"></i>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-sm sm:text-base font-semibold text-white">${meta.name}</span>
+                                    <span class="text-[11px] px-2 py-0.5 rounded border ${meta.badgeClass} font-medium">${subDone}/${subLecs.length} watched</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 truncate">${meta.subtitle}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs text-slate-400 shrink-0">${isOpen ? 'Hide' : 'Open'}</span>
+                    </button>
+                    <div class="${isOpen ? 'block' : 'hidden'} p-3.5 sm:p-4 pt-0 space-y-3 border-t border-line/60">
+                        ${itemsHtml}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function addWatchMins(lecId, add) {
+            const lec = getAllLectures().find(l => l.id === lecId);
+            if (!lec) return;
+            const nextMins = Math.min(lec.mins, lec.watchedMins + add);
+            const done = lec.done || nextMins >= lec.mins;
+            state.watched[lecId] = { mins: nextMins, done };
+            saveState();
+            renderAll();
+            showToast(`Added ${add} min to ${lec.title}`);
+        }
+
+        function toggleLectureDone(lecId) {
+            const lec = getAllLectures().find(l => l.id === lecId);
+            if (!lec) return;
+            const nextDone = !lec.done;
+            const nextMins = nextDone ? lec.mins : lec.watchedMins;
+            state.watched[lecId] = { mins: nextMins, done: nextDone };
+            saveState();
+            renderAll();
+            showToast(nextDone ? 'Lecture marked as watched' : 'Lecture unmarked');
+        }
+
+        // Timetable & Notice
+        function handleHeaderModeChange(mode) {
+            setTimetableMode(mode);
+        }
+
+        function setTimetableMode(mode) {
+            state.timetableMode = mode;
+            document.getElementById('header-mode-select').value = mode;
+            saveState();
+            renderNoticeAndTimetable();
+        }
+
+        function renderNoticeAndTimetable() {
+            const mode = state.timetableMode === 'school' ? 'school' : 'winter';
+            const tt = TIMETABLES[mode];
+            document.getElementById('mentor-notice-text').textContent = state.notice || '';
+            document.getElementById('tt-heading').textContent = tt.heading;
+            document.getElementById('tt-badge').textContent = tt.badge;
+
+            const wBtn = document.getElementById('btn-tt-winter');
+            const sBtn = document.getElementById('btn-tt-school');
+            if (wBtn && sBtn) {
+                if (mode === 'winter') {
+                    wBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-colors';
+                    sBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition-colors';
+                } else {
+                    sBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-colors';
+                    wBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition-colors';
+                }
+            }
+
+            document.getElementById('tt-list').innerHTML = tt.slots.map(s => `
+                <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-panelHover/40 transition-colors">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+                        <span class="text-xs font-mono text-accentTeal w-44 shrink-0">${escapeHtml(s.time)}</span>
+                        <span class="text-xs sm:text-sm text-slate-200">${escapeHtml(s.title)}</span>
+                    </div>
+                    <span class="text-[11px] px-2 py-0.5 rounded border self-start sm:self-center ${s.cls}">${escapeHtml(s.tag)}</span>
+                </div>`).join('');
+        }
+
+        // Practice Corner & Mistake Bank
+        function openLecturePractice(subject, lectureId) {
+            const subSel = document.getElementById('quiz-subject-filter');
+            const lecSel = document.getElementById('quiz-lecture-filter');
+            if (subSel) subSel.value = subject;
+            populateLectureFilter();
+            if (lecSel) {
+                const hasMatch = [...lecSel.options].some(o => o.value === lectureId);
+                lecSel.value = hasMatch ? lectureId : 'all';
+            }
+            navigateTo('practice');
+        }
+
+        function onQuizSubjectChange() {
+            populateLectureFilter();
+            renderPractice();
+        }
+
+        function populateLectureFilter() {
+            const subSel = document.getElementById('quiz-subject-filter');
+            const lecSel = document.getElementById('quiz-lecture-filter');
+            if (!subSel || !lecSel) return;
+            const subject = subSel.value;
+            const current = lecSel.value;
+            const lecs = subject === 'all' ? getAllLectures() : getAllLectures().filter(l => l.subject === subject);
+            lecSel.innerHTML = `<option value="all">All Lectures</option>` +
+                lecs.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.title)}</option>`).join('');
+            if ([...lecSel.options].some(o => o.value === current)) lecSel.value = current;
+        }
+
+        function renderPractice() {
+            const filter = document.getElementById('quiz-subject-filter').value;
+            const lecSel = document.getElementById('quiz-lecture-filter');
+            if (lecSel && lecSel.options.length <= 1) populateLectureFilter();
+            const lecFilter = lecSel ? lecSel.value : 'all';
+
+            let list = filter === 'all' ? QUESTIONS : QUESTIONS.filter(q => q.subject === filter);
+            if (lecFilter !== 'all') {
+                list = list.filter(q => q.lectureId === lecFilter);
+            }
+            const container = document.getElementById('practice-list');
+            if (!list.length) {
+                container.innerHTML = `
+                    <div class="bg-panel border border-line rounded-xl p-6 text-center text-xs text-slate-400">
+                        No dedicated quiz saved for this specific lecture yet. Switch the lecture filter to <strong class="text-slate-200">All Lectures</strong> to practice all ${escapeHtml(filter)} questions.
+                    </div>`;
+                return;
+            }
+            container.innerHTML = list.map((q, i) => renderQuestionCard(q, i + 1, false)).join('');
+        }
+
+        function renderMistakes() {
+            const list = (state.mistakes || []).map(id => QUESTIONS.find(q => q.id === id)).filter(Boolean);
+            const container = document.getElementById('mistakes-list');
+            if (!list.length) {
+                container.innerHTML = `
+                    <div class="bg-panel border border-line rounded-xl p-8 text-center">
+                        <i class="ph-fill ph-check-circle text-3xl text-emerald-400 mb-2"></i>
+                        <p class="text-sm font-medium text-white">No saved mistakes right now</p>
+                        <p class="text-xs text-slate-400 mt-1">Any question you answer wrongly in Practice Corner will appear here for review.</p>
+                    </div>`;
+                return;
+            }
+            container.innerHTML = list.map((q, i) => renderQuestionCard(q, i + 1, true)).join('');
+        }
+
+        function renderQuestionCard(q, num, inMistakes) {
+            const att = state.attempts?.[q.id];
+            let body = '';
+
+            if (q.type === 'mcq') {
+                body = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">` +
+                    q.options.map((opt, idx) => {
+                        let cls = 'bg-obsidian hover:bg-panelHover border-line text-slate-200';
+                        if (att && !inMistakes) {
+                            if (idx === q.answerIndex) cls = 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200 font-medium';
+                            else if (idx === att.chosen && att.status === 'wrong') cls = 'bg-rose-500/15 border-rose-500/50 text-rose-200';
+                        }
+                        return `<button onclick="gradeMcq('${q.id}', ${idx}, ${inMistakes})" class="text-left p-3 rounded-lg border text-xs flex items-center gap-2.5 transition-colors ${cls}">
+                            <span class="w-5 h-5 rounded bg-panel border border-line flex items-center justify-center font-mono text-[11px] shrink-0">${String.fromCharCode(65 + idx)}</span>
+                            <span>${escapeHtml(opt)}</span>
+                        </button>`;
+                    }).join('') + `</div>`;
+            } else {
+                const boxId = `model-${inMistakes ? 'm-' : ''}${q.id}`;
+                body = `
+                    <div class="mt-3 space-y-2.5">
+                        <textarea rows="2" placeholder="Write your answer in simple English..." class="w-full bg-obsidian border border-line rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-accentBlue"></textarea>
+                        <button onclick="document.getElementById('${boxId}').classList.remove('hidden')" class="px-3 py-1.5 rounded-lg bg-panelHover hover:bg-slate-700 border border-line text-xs font-medium text-white">
+                            Show Model Answer
+                        </button>
+                        <div id="${boxId}" class="hidden bg-obsidian border border-sky-500/30 rounded-lg p-3 space-y-2.5">
+                            <p class="text-xs text-slate-200"><span class="font-semibold text-accentBlue">Model Answer:</span> ${escapeHtml(q.modelAnswer)}</p>
+                            <div class="flex items-center gap-2">
+                                <button onclick="gradeConceptual('${q.id}', true, ${inMistakes})" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Correct</button>
+                                <button onclick="gradeConceptual('${q.id}', false, ${inMistakes})" class="px-3 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium">Needs Practice</button>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+
+            let fb = '';
+            if (att && !inMistakes) {
+                const ok = att.status === 'correct';
+                fb = `<div class="mt-3 p-3 rounded-lg text-xs border ${ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}">
+                    <strong>${ok ? 'Correct!' : 'Added to Mistake Bank:'}</strong> ${escapeHtml(q.note)}
+                </div>`;
+            } else if (inMistakes) {
+                fb = `<div class="mt-3 p-3 rounded-lg text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 flex items-center justify-between gap-2 flex-wrap">
+                    <span><strong>Tip:</strong> ${escapeHtml(q.note)}</span>
+                    <button onclick="clearMistake('${q.id}')" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Mark Mastered</button>
+                </div>`;
+            }
+
+            return `
+                <div class="bg-panel border border-line rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-obsidian border border-line text-accentTeal">${q.type === 'mcq' ? 'MCQ' : 'Conceptual'}</span>
+                            <span class="text-xs text-slate-400">${escapeHtml(q.subject)}</span>
+                        </div>
+                        <span class="text-xs font-mono text-slate-500">Q${num}</span>
+                    </div>
+                    <h3 class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(q.prompt)}</h3>
+                    ${body}
+                    ${fb}
+                </div>`;
+        }
+
+        function gradeMcq(qId, chosenIdx, inMistakes) {
+            const q = QUESTIONS.find(item => item.id === qId);
+            if (!q) return;
+            const ok = chosenIdx === q.answerIndex;
+            recordQuestionResult(qId, ok, chosenIdx, inMistakes);
+        }
+
+        function gradeConceptual(qId, ok, inMistakes) {
+            recordQuestionResult(qId, ok, ok ? 'self-ok' : 'self-wrong', inMistakes);
+        }
+
+        function recordQuestionResult(qId, ok, chosen, inMistakes) {
+            state.attempts[qId] = { status: ok ? 'correct' : 'wrong', chosen };
+            state.stats.solved = (state.stats.solved || 0) + 1;
+            if (ok) {
+                state.stats.right = (state.stats.right || 0) + 1;
+                if (inMistakes) {
+                    state.mistakes = (state.mistakes || []).filter(id => id !== qId);
+                }
+                showToast('Great job! Answer recorded.');
+            } else {
+                state.stats.wrong = (state.stats.wrong || 0) + 1;
+                if (!state.mistakes) state.mistakes = [];
+                if (!state.mistakes.includes(qId)) state.mistakes.push(qId);
+                showToast('Saved to Mistake Bank for review', 'error');
+            }
+            saveState();
+            renderAll();
+        }
+
+        function clearMistake(qId) {
+            state.mistakes = (state.mistakes || []).filter(id => id !== qId);
+            saveState();
+            renderAll();
+            showToast('Removed from Mistake Bank');
+        }
+
+        // Daily English & Urdu To-Do
+        function renderTodos() {
+            const renderGroup = (items) => items.map(item => {
+                const checked = Boolean(state.todos?.[item.id]);
+                return `
+                <label class="flex items-center gap-3 p-3 rounded-lg bg-obsidian border ${checked ? 'border-emerald-500/40 text-emerald-200' : 'border-line text-slate-200'} cursor-pointer hover:bg-panelHover/50 transition-colors">
+                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTodoItem('${item.id}')" class="w-4 h-4 accent-emerald-400 rounded cursor-pointer">
+                    <span class="text-xs ${checked ? 'line-through opacity-75' : ''}">${escapeHtml(item.label)}</span>
+                </label>`;
+            }).join('');
+
+            document.getElementById('english-todo-list').innerHTML = renderGroup(DAILY_TODOS.english);
+            document.getElementById('urdu-todo-list').innerHTML = renderGroup(DAILY_TODOS.urdu);
+
+            const allIds = [...DAILY_TODOS.english, ...DAILY_TODOS.urdu].map(t => t.id);
+            const done = allIds.filter(id => Boolean(state.todos?.[id])).length;
+            const pct = Math.round((done / allIds.length) * 100);
+            document.getElementById('todo-progress-text').textContent = `${done} / ${allIds.length} (${pct}%)`;
+            document.getElementById('todo-progress-bar').style.width = `${pct}%`;
+        }
+
+        function toggleTodoItem(id) {
+            state.todos[id] = !Boolean(state.todos?.[id]);
+            saveState();
+            renderAll();
+        }
+
+        function resetTodoChecks() {
+            state.todos = {};
+            saveState();
+            renderAll();
+            showToast('Daily To-Do checklist reset');
+        }
+
+        // Mentor Dashboard Actions
+        function renderMentorDashboard() {
+            const allLecs = getAllLectures();
+            const doneLecs = allLecs.filter(l => l.done).length;
+            const totalMins = allLecs.reduce((sum, l) => sum + (l.mins || 0), 0);
+            const loggedMins = allLecs.reduce((sum, l) => sum + (l.watchedMins || 0), 0);
+
+            document.getElementById('kpi-lectures').textContent = `${doneLecs} / ${allLecs.length}`;
+            document.getElementById('kpi-minutes').textContent = `${loggedMins} / ${totalMins} min logged`;
+            document.getElementById('kpi-solved').textContent = state.stats?.solved || 0;
+            document.getElementById('kpi-accuracy').textContent = `${state.stats?.right || 0} right • ${state.stats?.wrong || 0} wrong`;
+            document.getElementById('kpi-mistakes').textContent = (state.mistakes || []).length;
+
+            const allTodoIds = [...DAILY_TODOS.english, ...DAILY_TODOS.urdu].map(t => t.id);
+            const doneTodos = allTodoIds.filter(id => Boolean(state.todos?.[id])).length;
+            const todoPct = Math.round((doneTodos / allTodoIds.length) * 100);
+            document.getElementById('kpi-todo').textContent = `${todoPct}%`;
+            document.getElementById('kpi-todo-sub').textContent = `${doneTodos} / ${allTodoIds.length} tasks`;
+
+            document.getElementById('mentor-subject-bars').innerHTML = SUBJECT_META.map(m => {
+                const subLecs = allLecs.filter(l => l.subject === m.name);
+                const subDone = subLecs.filter(l => l.done).length;
+                const pct = subLecs.length ? Math.round((subDone / subLecs.length) * 100) : 0;
+                return `
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-medium text-slate-200">${m.name}</span>
+                        <span class="text-slate-400">${subDone}/${subLecs.length} (${pct}%)</span>
+                    </div>
+                    <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden border border-line">
+                        <div class="h-full bg-emerald-400 transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            document.getElementById('sb-url-field').value = state.supabase?.url || '';
+            document.getElementById('sb-key-field').value = state.supabase?.key || '';
+            document.getElementById('notice-input').value = state.notice || '';
+            updateSyncUI();
+        }
+
+        async function testAndSaveSupabase(showFeedback = true) {
+            const url = document.getElementById('sb-url-field').value.trim();
+            const key = document.getElementById('sb-key-field').value.trim();
+            state.supabase = { url, key };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            await initSupabase(showFeedback);
+        }
+
+        function useDefaultSupabaseValues() {
+            document.getElementById('sb-url-field').value = DEFAULT_SB_URL;
+            document.getElementById('sb-key-field').value = DEFAULT_SB_KEY;
+            showToast('Default Supabase URL & key filled');
+        }
+
+        function copySupabaseSql() {
+            const ta = document.createElement('textarea');
+            ta.value = SUPABASE_SQL;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('SQL script copied to clipboard');
+        }
+
+        function updateMentorPin() {
+            const nextPin = document.getElementById('mentor-pin-update').value.trim();
+            if (nextPin.length < 4) {
+                showToast('PIN must be at least 4 characters', 'error');
+                return;
+            }
+            state.pin = nextPin;
+            document.getElementById('mentor-pin-update').value = '';
+            saveState();
+            showToast('Mentor PIN updated');
+        }
+
+        function saveMentorNotice() {
+            state.notice = document.getElementById('notice-input').value.trim();
+            saveState();
+            renderNoticeAndTimetable();
+            showToast('Study notice updated');
+        }
+
+        function addCustomLecture(e) {
+            e.preventDefault();
+            const title = document.getElementById('custom-lec-title').value.trim();
+            const subject = document.getElementById('custom-lec-subject').value;
+            const rawUrl = document.getElementById('custom-lec-url').value.trim();
+            const mins = parseInt(document.getElementById('custom-lec-mins').value, 10) || 20;
+            const parsed = parseYtInput(rawUrl);
+            if (!parsed) {
+                showToast('Enter a valid YouTube video/playlist URL or ID', 'error');
+                return;
+            }
+            state.customLectures.push({
+                id: `custom-${Date.now()}`,
+                subject,
+                title,
+                type: parsed.type,
+                ytId: parsed.ytId,
+                mins
+            });
+            e.target.reset();
+            saveState();
+            renderAll();
+            showToast('Lecture added to course content');
+        }
+
+        function resetAllProgress() {
+            state.watched = {};
+            state.attempts = {};
+            state.stats = { solved: 0, right: 0, wrong: 0 };
+            state.mistakes = [];
+            state.todos = {};
+            saveState();
+            renderAll();
+            showToast('All student progress reset');
+        }
+
+        // =========================================================================
+        // INITIALIZATION
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            loadLocal();
+            updateRoleBadge();
+            renderAll();
+            await initSupabase(false);
+        });
+    </script>
+</body>
+</html>
